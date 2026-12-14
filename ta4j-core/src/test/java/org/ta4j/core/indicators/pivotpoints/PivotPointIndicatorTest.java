@@ -2210,4 +2210,44 @@ public class PivotPointIndicatorTest {
         long previousPeriod = indicator.getPreviousPeriodForTesting(januaryBar, decemberIndex);
         assertEquals(365L, previousPeriod);
     }
+
+    @Test
+    public void shouldFindPreviousDayInPreviousYearAcrossGap() {
+        // No bar on January 1: the previous day of 2025-01-02 is the last bar of 2024,
+        // on 2024-12-31
+        BarSeries series = new MockBarSeriesBuilder().withName("YearBoundaryGapTest").build();
+        series.barBuilder()
+                .endTime(LocalDate.parse("2024-12-30").atTime(21, 0).atZone(ZoneOffset.UTC).toInstant())
+                .openPrice(102.0)
+                .highPrice(106.0)
+                .lowPrice(100.0)
+                .closePrice(104.0)
+                .volume(1000)
+                .add();
+        series.barBuilder()
+                .endTime(LocalDate.parse("2024-12-31").atTime(21, 0).atZone(ZoneOffset.UTC).toInstant())
+                .openPrice(104.0)
+                .highPrice(110.0)
+                .lowPrice(101.0)
+                .closePrice(107.0)
+                .volume(1200)
+                .add();
+        series.barBuilder()
+                .endTime(LocalDate.parse("2025-01-02").atTime(21, 0).atZone(ZoneOffset.UTC).toInstant())
+                .openPrice(107.0)
+                .highPrice(112.0)
+                .lowPrice(105.0)
+                .closePrice(111.0)
+                .volume(900)
+                .add();
+
+        PivotPointIndicator pp = new PivotPointIndicator(series, DAY);
+        DeMarkPivotPointIndicator deMarkpp = new DeMarkPivotPointIndicator(series, DAY);
+
+        assertEquals(List.of(1), pp.getBarsOfPreviousPeriod(2));
+        // PivotPoint: (110 + 101 + 107) / 3 = 106
+        assertNumEquals(106.0, pp.getValue(2));
+        // DeMarkPivotPoint: close (107) > open (104): (2 * 110 + 101 + 107) / 4 = 107
+        assertNumEquals(107.0, deMarkpp.getValue(2));
+    }
 }

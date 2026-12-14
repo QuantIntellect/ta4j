@@ -3,6 +3,7 @@
  */
 package org.ta4j.core.indicators.pivotpoints;
 
+import java.time.LocalDate;
 import java.time.temporal.IsoFields;
 import java.util.ArrayList;
 import java.util.List;
@@ -133,16 +134,15 @@ public abstract class AbstractPivotPointIndicator extends CachedIndicator<Num> {
         var zonedEndTime = bar.getZonedEndTime();
         switch (timeLevel) {
         case DAY: // return previous day
-            int prevCalendarDay = zonedEndTime.minusDays(1).getDayOfYear();
-            // skip weekend and holidays:
-            while (indexOfPreviousBar >= getBarSeries().getBeginIndex() && prevCalendarDay > 0) {
-                var previousZonedEndTime = getBarSeries().getBar(indexOfPreviousBar).getZonedEndTime();
-                if (previousZonedEndTime.getDayOfYear() == prevCalendarDay) {
-                    break;
+            LocalDate previousDay = zonedEndTime.toLocalDate().minusDays(1);
+            // skip weekend and holidays, also back into the previous year:
+            if (indexOfPreviousBar >= getBarSeries().getBeginIndex()) {
+                LocalDate previousBarDay = getBarSeries().getBar(indexOfPreviousBar).getZonedEndTime().toLocalDate();
+                if (previousBarDay.isBefore(previousDay)) {
+                    previousDay = previousBarDay;
                 }
-                prevCalendarDay--;
             }
-            return prevCalendarDay;
+            return previousDay.getDayOfYear();
         case WEEK: // return previous week
             return zonedEndTime.minusWeeks(1).get(IsoFields.WEEK_OF_WEEK_BASED_YEAR);
         case MONTH: // return previous month
